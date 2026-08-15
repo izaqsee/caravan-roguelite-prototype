@@ -136,7 +136,8 @@ export function generateExpeditionNormalEncounter(options: {
 }): ExpeditionGeneratedEncounter {
   const stage = getExpeditionEnemyStage(options.mapIndex);
   const random = createExpeditionRandom(options.seed);
-  const archetypes = pickNormalEnemyArchetypesFromPool(stage.normal.archetypes, 3, random);
+  const enemyCount = options.mapIndex === 1 ? 2 : 3;
+  const archetypes = pickNormalEnemyArchetypesFromPool(stage.normal.archetypes, enemyCount, random);
   const totalHp = getExpeditionNormalTotalHp(
     options.mapIndex,
     options.destinationDepth,

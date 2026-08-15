@@ -11,7 +11,7 @@ export const LEADER_DEFS: Record<LeaderId, LeaderDef> = {
     ],
     startPreset: {
       gmBaseId: "physical_scout_tobo",
-      cardIds: ["warrior_rank1", "priest_rank1"],
+      cardIds: ["cartographer_rank1" , "warrior_rank1" ],
     },
     ui: { icon: "compass" },
   },

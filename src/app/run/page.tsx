@@ -15,7 +15,13 @@ import { collectBattleHighlights } from "@/components/battle/eventHighlights"
 import { isExpeditionVictoryOverlayReady } from "@/components/battle/expeditionVictoryResult"
 import { buildBattleDebrief } from "@/components/battle/battleDebrief"
 import { BattleDebriefOverlay } from "@/components/battle/BattleDebriefOverlay"
+import { EncounterAnnouncementOverlay } from "@/components/battle/EncounterAnnouncementOverlay"
 import { BattleVictorySummary } from "@/components/battle/BattleVictorySummary"
+import {
+  buildEncounterAnnouncement,
+  claimEncounterAnnouncement,
+  ENCOUNTER_ANNOUNCEMENT_DURATION_MS,
+} from "@/components/battle/battleEncounterAnnouncement"
 import { resolveBattleHighlightedUnitIds } from "@/components/battle/battlePresentationTargets"
 import { resolveBattlePresentationDisplayState } from "@/components/battle/battlePresentationState"
 import { getCarriageRevolverResetDuration } from "@/components/battle/carriageRevolver"
@@ -37,7 +43,7 @@ import type { BattleTurnLogEntry } from "@/components/battle/turnLog"
 import { CARD_DEFS } from "@/engine/content/cards"
 import { LEADER_DEFS } from "@/engine/content/leaders"
 import { buildTurnQueueActors } from "@/engine/queue"
-import type { BattleTactic, BattleUnitVisualSnapshot, EnemyUnitState, GMUnitState, LeaderId, NativeActionKind } from "@/engine/types"
+import type { BattleTactic, BattleUnitVisualSnapshot, EnemyUnitState, EngineEvent, GMUnitState, LeaderId, NativeActionKind } from "@/engine/types"
 import { t } from "@/i18n"
 import { formatCompanionShortLabel, translateCardName, translateLeaderName } from "@/i18n/playerFacing"
 import { useRunStore } from "@/store/runStore"
@@ -442,6 +448,7 @@ export default function RunPage() {
   const [activePresentation, setActivePresentation] = useState<BattleActionPresentation | null>(null)
   const [expeditionResultOverlayReady, setExpeditionResultOverlayReady] = useState(false)
   const [battleDebriefOpen, setBattleDebriefOpen] = useState(false)
+  const [announcedEncounterIds, setAnnouncedEncounterIds] = useState<Set<number>>(() => new Set())
   const [visualLatches, setVisualLatches] = useState<ActorVisualLatch[]>([])
   const [hoveredBattleUnitId, setHoveredBattleUnitId] = useState<string | null>(null)
   const [hoveredBattleCardId, setHoveredBattleCardId] = useState<string | null>(null)
@@ -494,6 +501,29 @@ export default function RunPage() {
     const id = window.setInterval(() => tick(), 100)
     return () => window.clearInterval(id)
   }, [engineState.phase])
+
+  const encounterAnnouncement = useMemo(() => {
+    if (engineState.phase !== "run" || engineState.battleStatus !== "idle") return null
+    const started = eventLog.findLast(
+      (event): event is Extract<EngineEvent, { type: "BATTLE_ENCOUNTER_STARTED" }> => (
+        event.type === "BATTLE_ENCOUNTER_STARTED" && event.encounterId === engineState.encounterId
+      ),
+    )
+    if (!started || announcedEncounterIds.has(started.encounterId)) return null
+    return buildEncounterAnnouncement(started, engineState.expedition?.pendingTraversal?.danger ?? null)
+  }, [announcedEncounterIds, engineState.battleStatus, engineState.encounterId, engineState.expedition?.pendingTraversal?.danger, engineState.phase, eventLog])
+
+  useEffect(() => {
+    if (!encounterAnnouncement) return
+    const timeoutId = window.setTimeout(() => {
+      setAnnouncedEncounterIds((current) => {
+        const next = new Set(current)
+        claimEncounterAnnouncement(next, encounterAnnouncement.encounterId)
+        return next
+      })
+    }, ENCOUNTER_ANNOUNCEMENT_DURATION_MS)
+    return () => window.clearTimeout(timeoutId)
+  }, [encounterAnnouncement])
 
   const battleContextReady = useMemo(
     () => hasCurrentBattleContext(engineState.phase, engineState.battleStatus, engineState.enemyUnits),
@@ -988,6 +1018,8 @@ export default function RunPage() {
       ) : null}
 
       <BattleActionPresentationOverlay phase={presentationPhase} presentation={activePresentation} locale={locale} />
+
+      {encounterAnnouncement ? <EncounterAnnouncementOverlay announcement={encounterAnnouncement} locale={locale} /> : null}
 
       {showExpeditionVictoryOverlay && pendingExpeditionVictoryResult && !battleDebriefOpen ? (
         <div

@@ -20,6 +20,7 @@
     "battle:tactic:smoke": "npx tsx scripts/battle_tactic_smoke.ts",
     "battle:ui-info:smoke": "npx tsx scripts/battle_ui_info_smoke.ts",
     "battle:presentation:smoke": "npx tsx scripts/battle_presentation_smoke.ts",
+    "battle:encounter-announcement:smoke": "npx tsx scripts/battle_encounter_announcement_smoke.ts",
     "battle:memory:smoke": "npx tsx scripts/battle_memory_stability_smoke.ts",
     "battle:stage:smoke": "npx tsx scripts/battle_stage_contributions_smoke.ts",
     "battle:debrief:smoke": "npx tsx scripts/battle_debrief_smoke.ts",

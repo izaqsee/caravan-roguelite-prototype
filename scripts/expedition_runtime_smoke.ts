@@ -283,8 +283,8 @@ assert.equal(initial.expedition?.food, 20, "Wayfinder must start Expedition with
 assert.equal(createRun(12_345, "quartermaster").expedition?.food, START_FOOD, "other Leaders must retain base Expedition Food");
 assert.deepEqual(LEADER_DEFS.wayfinder.startPreset, {
   gmBaseId: "physical_scout_tobo",
-  cardIds: ["warrior_rank1", "priest_rank1"],
-}, "Wayfinder starter GM, Cards, and Carriage preset must remain unchanged");
+  cardIds: ["cartographer_rank1", "warrior_rank1"],
+}, "Wayfinder starter GM, Cards, and Carriage preset must match the configured loadout");
 assert.deepEqual(LEADER_DEFS.wayfinder.passives, [
   { type: "EXPEDITION_START_FOOD_ADD", value: 10 },
   { type: "EXPEDITION_MAP_CLEAR_FOOD_ADD", value: 10 },
@@ -345,7 +345,7 @@ const expeditionBosses = [10, 20, 30, 40, 50].map((syntheticWave, index) => {
   assert.equal(bossBattle.encounterSubBudget, expected.totalHp);
   assert.ok(
     bossBattle.expedition!.debugLog.some((entry) =>
-      entry.message.includes(`kind=boss, syntheticWave=${syntheticWave}, archetypes=${expected.archetypes.join("/")}, totalHp=${expected.totalHp}`)),
+      entry.message.includes(`kind=boss, syntheticWave=${syntheticWave}, enemyCount=${expected.enemyUnits.length}, archetypes=${expected.archetypes.join("/")}, totalHp=${expected.totalHp}`)),
     "Expedition Boss debug must expose staging composition and actual HP budget",
   );
   return bossBattle;

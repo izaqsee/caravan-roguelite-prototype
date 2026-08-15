@@ -9,6 +9,8 @@ import {
   generateExpeditionBoss,
   generateExpeditionNormalEncounter,
   getExpeditionEnemyStage,
+  getExpeditionNormalEnemyCount,
+  getExpeditionNormalTotalHp,
 } from "../src/expedition/enemyStaging";
 
 const expectedBossCompositions = [
@@ -112,11 +114,59 @@ assert.equal(getExpeditionEnemyStage(4).normal.archetypes.includes("caster"), tr
 assert.equal(getExpeditionEnemyStage(5).normal.archetypes.includes("buffer"), true);
 assert.equal(getExpeditionEnemyStage(6).normal.archetypes.includes("debuffer"), true);
 
-for (const mapIndex of [1, 6, 10]) {
-  const options = { mapIndex, destinationDepth: 5, danger: 3, seed: 123_456, syntheticWave: mapIndex * 10 };
+const enemyCountCases = [
+  [1, 1, 1],
+  [1, 2, 2],
+  [1, 3, 2],
+  [1, 4, 3],
+  [1, 5, 3],
+  [2, 1, 1],
+  [4, 5, 3],
+  [5, 1, 3],
+  [5, 5, 3],
+  [10, 1, 3],
+  [10, 5, 3],
+] as const;
+
+for (const [mapIndex, danger, expected] of enemyCountCases) {
+  assert.equal(getExpeditionNormalEnemyCount(mapIndex, danger), expected, `Map ${mapIndex} Danger ${danger}`);
+  const generated = generateExpeditionNormalEncounter({
+    mapIndex,
+    destinationDepth: 5,
+    danger,
+    seed: 99_000 + mapIndex * 10 + danger,
+    syntheticWave: mapIndex * 10,
+  });
+  assert.equal(generated.enemyUnits.length, expected, `Map ${mapIndex} Danger ${danger} enemyUnits`);
+  assert.equal(generated.archetypes.length, expected, `Map ${mapIndex} Danger ${danger} archetypes`);
+}
+
+assert.equal(getExpeditionNormalEnemyCount(0, 0), 1, "low inputs normalize to Map 1 / Danger 1");
+assert.equal(getExpeditionNormalEnemyCount(1, 99), 3, "high Danger clamps to 5");
+assert.equal(getExpeditionNormalEnemyCount(Number.NaN, Number.NaN), 1, "NaN inputs normalize safely");
+assert.equal(getExpeditionNormalEnemyCount(Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY), 1, "non-finite inputs normalize safely");
+
+for (const danger of [1, 2, 3, 4, 5]) {
+  const budgetOptions = { mapIndex: 1, destinationDepth: 5, danger, seed: 741_000 + danger, syntheticWave: 10, waveBudgetMultiplier: 1.25 };
+  const generated = generateExpeditionNormalEncounter(budgetOptions);
+  const expectedTotalHp = getExpeditionNormalTotalHp(
+    budgetOptions.mapIndex,
+    budgetOptions.destinationDepth,
+    budgetOptions.danger,
+    budgetOptions.waveBudgetMultiplier,
+  );
+  assert.equal(generated.totalHp, expectedTotalHp, `Danger ${danger} keeps the existing total HP formula`);
+  assert.equal(generated.totalHp, generated.enemyUnits.reduce((sum, enemy) => sum + enemy.maxHp, 0), `Danger ${danger} allocation preserves total HP`);
+}
+assert.equal(getExpeditionNormalTotalHp(1, 5, 1), 105, "one-enemy Encounter keeps the existing HP budget");
+assert.equal(getExpeditionNormalTotalHp(1, 5, 2), 115, "two-enemy Encounter keeps the existing HP budget");
+assert.equal(getExpeditionNormalTotalHp(1, 5, 4), 135, "three-enemy Encounter keeps the existing HP budget");
+
+for (const [mapIndex, danger] of [[1, 1], [1, 2], [1, 4], [6, 3], [10, 5]] as const) {
+  const options = { mapIndex, destinationDepth: 5, danger, seed: 123_456, syntheticWave: mapIndex * 10 };
   const first = generateExpeditionNormalEncounter(options);
   const second = generateExpeditionNormalEncounter(options);
-  assert.deepEqual(first, second, `Map ${mapIndex} normal generation must be deterministic`);
+  assert.deepEqual(first, second, `Map ${mapIndex} Danger ${danger} normal generation must be deterministic`);
   assert.ok(first.archetypes.every((archetype) => getExpeditionEnemyStage(mapIndex).normal.archetypes.includes(archetype)));
 }
 assert.equal(generateExpeditionNormalEncounter({ mapIndex: 1, destinationDepth: 5, danger: 3, seed: 1, syntheticWave: 1 }).archetypes.some((id) => ["caster", "healer", "buffer", "debuffer"].includes(id)), false);

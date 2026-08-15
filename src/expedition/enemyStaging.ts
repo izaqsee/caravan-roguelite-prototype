@@ -36,6 +36,11 @@ export interface ExpeditionGeneratedEncounter {
 const BASIC = ["tank", "striker", "scout"] as const satisfies readonly NormalEnemyArchetypeId[];
 const ALL = ["tank", "striker", "scout", "healer", "caster", "buffer", "debuffer"] as const satisfies readonly NormalEnemyArchetypeId[];
 
+const NORMAL_ENEMY_COUNT_BANDS = [
+  { maxMapIndex: 4, min: 1, max: 3 },
+  { maxMapIndex: 10, min: 3, max: 3 },
+] as const;
+
 export const EXPEDITION_ENEMY_STAGES: readonly ExpeditionEnemyStage[] = [
   { mapIndex: 1, normal: { archetypes: BASIC, offenseMul: 0.85, defenseMul: 0.92, spdMul: 0.98 }, boss: { composition: ["tank", "striker"], hpMul: 0.8, offenseMul: 0.8, defenseMul: 0.9, spdMul: 0.95 } },
   { mapIndex: 2, normal: { archetypes: BASIC, offenseMul: 1, defenseMul: 0.98, spdMul: 1 }, boss: { composition: ["tank", "striker", "scout"], hpMul: 1, offenseMul: 0.98, defenseMul: 0.98, spdMul: 1 } },
@@ -52,6 +57,10 @@ export const EXPEDITION_ENEMY_STAGES: readonly ExpeditionEnemyStage[] = [
 function normalizeMapIndex(mapIndex: number): number {
   if (!Number.isFinite(mapIndex)) return 1;
   return Math.max(1, Math.min(10, Math.floor(mapIndex)));
+}
+
+function normalizeDanger(danger: number): number {
+  return Math.max(1, Math.min(5, Math.floor(Number.isFinite(danger) ? danger : 1)));
 }
 
 function scaleInteger(value: number, multiplier: number): number {
@@ -79,8 +88,17 @@ export function getExpeditionEnemyStage(mapIndex: number): ExpeditionEnemyStage 
 }
 
 export function getExpeditionDangerOffenseMultiplier(danger: number): number {
-  const normalized = Math.max(1, Math.min(5, Math.floor(Number.isFinite(danger) ? danger : 1)));
+  const normalized = normalizeDanger(danger);
   return 1 + 0.04 * (normalized - 1);
+}
+
+export function getExpeditionNormalEnemyCount(mapIndex: number, danger: number): number {
+  const map = normalizeMapIndex(mapIndex);
+  const normalizedDanger = normalizeDanger(danger);
+  const band = NORMAL_ENEMY_COUNT_BANDS.find((candidate) => map <= candidate.maxMapIndex)
+    ?? NORMAL_ENEMY_COUNT_BANDS.at(-1)!;
+  const dangerCount = 1 + Math.floor(normalizedDanger / 2);
+  return Math.max(band.min, Math.min(band.max, dangerCount));
 }
 
 export function getExpeditionNormalTotalHp(
@@ -91,7 +109,7 @@ export function getExpeditionNormalTotalHp(
 ): number {
   const map = normalizeMapIndex(mapIndex);
   const depth = Math.max(0, Number.isFinite(destinationDepth) ? destinationDepth : 0);
-  const normalizedDanger = Math.max(1, Math.min(5, Math.floor(Number.isFinite(danger) ? danger : 1)));
+  const normalizedDanger = normalizeDanger(danger);
   const multiplier = Math.max(0.05, Number.isFinite(waveBudgetMultiplier) ? waveBudgetMultiplier : 1);
   return Math.max(3, Math.floor((80 + 24 * (map - 1) + 5 * depth + 10 * (normalizedDanger - 1)) * multiplier));
 }
@@ -136,7 +154,7 @@ export function generateExpeditionNormalEncounter(options: {
 }): ExpeditionGeneratedEncounter {
   const stage = getExpeditionEnemyStage(options.mapIndex);
   const random = createExpeditionRandom(options.seed);
-  const enemyCount = options.mapIndex === 1 ? 2 : 3;
+  const enemyCount = getExpeditionNormalEnemyCount(options.mapIndex, options.danger);
   const archetypes = pickNormalEnemyArchetypesFromPool(stage.normal.archetypes, enemyCount, random);
   const totalHp = getExpeditionNormalTotalHp(
     options.mapIndex,

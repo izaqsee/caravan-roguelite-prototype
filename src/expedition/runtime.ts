@@ -341,7 +341,7 @@ function prepareBattleInPlace(state: EngineState, pending: NonNullable<Expeditio
   state.battleWaveMetrics = createBattleWaveMetricsState(state);
   appendDebug(
     expedition,
-    `Expedition enemy staging encounterId=${state.encounterId}, mapIndex=${expedition.mapIndex}, kind=${boss ? "boss" : "normal"}, syntheticWave=${syntheticWave}, archetypes=${generated.archetypes.join("/")}, totalHp=${generated.totalHp}, offenseMul=${generated.offenseMul.toFixed(3)}, defenseMul=${generated.defenseMul.toFixed(3)}, spdMul=${generated.spdMul.toFixed(3)}, danger=${pending.danger}`,
+    `Expedition enemy staging encounterId=${state.encounterId}, mapIndex=${expedition.mapIndex}, kind=${boss ? "boss" : "normal"}, syntheticWave=${syntheticWave}, enemyCount=${generated.enemyUnits.length}, archetypes=${generated.archetypes.join("/")}, totalHp=${generated.totalHp}, offenseMul=${generated.offenseMul.toFixed(3)}, defenseMul=${generated.defenseMul.toFixed(3)}, spdMul=${generated.spdMul.toFixed(3)}, danger=${pending.danger}`,
   );
 }
 

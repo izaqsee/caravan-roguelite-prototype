@@ -118,11 +118,12 @@ export type BattleDebriefTimelineEvent =
   | { order: number; turn: number | null; kind: "bind"; actorId: string; targetId: string }
   | { order: number; turn: number | null; kind: "skip"; actorId: string; reason: "sleep" | "bind" | "revive_lock" }
   | { order: number; turn: number | null; kind: "revive"; actorId: string; targetId: string }
-  | { order: number; turn: number; kind: "victory" }
+  | { order: number; turn: number; kind: "victory" | "defeat" }
 
 export interface BattleDebriefViewModel {
   encounterId: number
   encounterKind: "normal" | "boss"
+  outcome: "victory" | "defeat"
   unitNames: Record<string, string>
   overview: {
     battleTurns: number
@@ -148,6 +149,8 @@ export interface BattleDebriefViewModel {
     overkillDamage: number
     focusDamageShareMax: number
     focusHitsShareMax: number
+    focusDamageGmId: string | null
+    focusHitsGmId: string | null
   }
   gms: BattleDebriefGmMetric[]
   spells: BattleDebriefSpellMetric[]
@@ -164,6 +167,16 @@ type WaveMetrics = Extract<EngineEvent, { type: "WAVE_METRICS" }>
 
 function ratio(value: number, denominator: number): number {
   return denominator > 0 ? value / denominator : 0
+}
+
+function firstMaxGmId(gmIds: readonly string[], values: readonly number[]): string | null {
+  const total = values.reduce((sum, value) => sum + Math.max(0, value), 0)
+  if (total <= 0) return null
+  let maxIndex = 0
+  for (let index = 1; index < gmIds.length; index += 1) {
+    if ((values[index] ?? 0) > (values[maxIndex] ?? 0)) maxIndex = index
+  }
+  return gmIds[maxIndex] ?? null
 }
 
 function emptyDeck(): BattleDebriefDeckMetric {
@@ -528,13 +541,15 @@ export function buildBattleDebrief(eventLog: readonly EngineEvent[], encounterId
   const firstKoGmId = metrics.firstDeathGmIndex === null ? null : metrics.gmIds[metrics.firstDeathGmIndex] ?? null
   const damageTaken = metrics.damageTaken.reduce((sum, value) => sum + value, 0)
   const healing = gms.reduce((sum, gm) => sum + gm.healingReceived, 0)
-  timeline.push({ order: events.length, turn: metrics.turnCount, kind: "victory" })
+  const outcome = events.some((event) => event.type === "GAME_OVER") ? "defeat" : "victory"
+  timeline.push({ order: events.length, turn: metrics.turnCount, kind: outcome })
   timeline.sort((a, b) => a.order - b.order)
   const spells = [...spellMap.values()].sort((a, b) => b.casts - a.casts || a.spellId.localeCompare(b.spellId))
 
   return {
     encounterId,
     encounterKind: start.encounterKind,
+    outcome,
     unitNames: Object.fromEntries([
       ...start.visualStart.gms.map((gm) => [gm.id, gm.name]),
       ...start.visualStart.enemies.map((enemy) => [enemy.unitId, enemy.name]),
@@ -563,6 +578,8 @@ export function buildBattleDebrief(eventLog: readonly EngineEvent[], encounterId
       overkillDamage: metrics.overkillDamage,
       focusDamageShareMax: metrics.focusDamageShareMax,
       focusHitsShareMax: metrics.focusHitsShareMax,
+      focusDamageGmId: firstMaxGmId(metrics.gmIds, metrics.damageTaken),
+      focusHitsGmId: firstMaxGmId(metrics.gmIds, metrics.hitsTaken),
     },
     gms,
     spells,

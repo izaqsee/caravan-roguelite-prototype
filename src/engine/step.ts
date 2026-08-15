@@ -177,19 +177,21 @@ export function step(state: EngineState, action: EngineAction): StepResult {
         return { state, events: [] };
       }
       const result = advanceCombat(state, action.dt);
-      if (result.state.runMode === "expedition" && result.state.phase === "expedition" && result.state.expedition?.pendingTraversal) {
-        const observedResult = result.events.some((event) => event.type === "WAVE_METRICS")
+      const observedResult = result.state.runMode === "expedition"
+        && result.events.some((event) => event.type === "WAVE_METRICS")
+        && !result.events.some((event) => event.type === "BATTLE_ENCOUNTER_ENDED")
           ? {
               ...result,
               events: [...result.events, { type: "BATTLE_ENCOUNTER_ENDED", encounterId: result.state.encounterId } as const],
             }
           : result;
+      if (result.state.runMode === "expedition" && result.state.phase === "expedition" && result.state.expedition?.pendingTraversal) {
         return merge(observedResult, completeExpeditionBattleVictory(result.state));
       }
       if (result.state.phase === "camp" && !result.state.reward) {
         return merge(result, enterReward(result.state));
       }
-      return result;
+      return observedResult;
     }
 
     case "REWARD_TAKE_FREE_C":

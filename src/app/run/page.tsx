@@ -440,7 +440,7 @@ export default function RunPage() {
   const [presentationPhase, setPresentationPhase] = useState<BattlePresentationPhase>("ct")
   const [presentationPhaseStartedAt, setPresentationPhaseStartedAt] = useState(0)
   const [activePresentation, setActivePresentation] = useState<BattleActionPresentation | null>(null)
-  const [expeditionVictoryOverlayReady, setExpeditionVictoryOverlayReady] = useState(false)
+  const [expeditionResultOverlayReady, setExpeditionResultOverlayReady] = useState(false)
   const [battleDebriefOpen, setBattleDebriefOpen] = useState(false)
   const [visualLatches, setVisualLatches] = useState<ActorVisualLatch[]>([])
   const [hoveredBattleUnitId, setHoveredBattleUnitId] = useState<string | null>(null)
@@ -670,11 +670,15 @@ export default function RunPage() {
     return () => window.clearTimeout(id)
   }, [activePresentation, beginNextBatch, presentationPhase, setPresentationPhaseSafely, setVisualLatchesSafely])
 
+  const isExpeditionBattleDefeat = engineState.runMode === "expedition"
+    && engineState.phase === "result"
+    && engineState.resultSummary.outcome === "defeated"
+    && eventLog.some((event) => event.type === "BATTLE_ENCOUNTER_STARTED" && event.encounterId === engineState.encounterId)
   const terminalDestination =
     engineState.phase === "reward"
       ? "/camp"
       : engineState.phase === "result"
-        ? "/result"
+        ? isExpeditionBattleDefeat ? null : "/result"
         : engineState.phase === "expedition" && !engineState.expedition?.pendingVictoryResult
           ? "/expedition"
           : null
@@ -717,21 +721,23 @@ export default function RunPage() {
   const pendingExpeditionVictoryResult = engineState.runMode === "expedition"
     ? engineState.expedition?.pendingVictoryResult ?? null
     : null
+  const hasExpeditionBattleResult = pendingExpeditionVictoryResult !== null || isExpeditionBattleDefeat
   const battleDebrief = useMemo(
-    () => pendingExpeditionVictoryResult ? buildBattleDebrief(eventLog, engineState.encounterId) : null,
-    [engineState.encounterId, eventLog, pendingExpeditionVictoryResult],
+    () => hasExpeditionBattleResult ? buildBattleDebrief(eventLog, engineState.encounterId) : null,
+    [engineState.encounterId, eventLog, hasExpeditionBattleResult],
   )
-  const showExpeditionVictoryOverlay = pendingExpeditionVictoryResult !== null && expeditionVictoryOverlayReady
+  const showExpeditionVictoryOverlay = pendingExpeditionVictoryResult !== null && expeditionResultOverlayReady
+  const showExpeditionDefeatOverlay = isExpeditionBattleDefeat && expeditionResultOverlayReady
   useEffect(() => {
-    setExpeditionVictoryOverlayReady(isExpeditionVictoryOverlayReady({
-      hasPendingResult: pendingExpeditionVictoryResult !== null,
+    setExpeditionResultOverlayReady(isExpeditionVictoryOverlayReady({
+      hasPendingResult: hasExpeditionBattleResult,
       presentationEventCursor,
       eventLogLength: eventLog.length,
       presentationPhase,
       hasActiveBatch: activeBatchRef.current !== null,
       pendingBatchCount: pendingBatchesRef.current.length,
     }))
-  }, [activePresentation, eventLog.length, pendingExpeditionVictoryResult, presentationEventCursor, presentationPhase])
+  }, [activePresentation, eventLog.length, hasExpeditionBattleResult, presentationEventCursor, presentationPhase])
   const overlayLayout = useMemo(
     () =>
       computeRunOverlayLayout(
@@ -749,6 +755,7 @@ export default function RunPage() {
     && engineState.phase !== "camp"
     && terminalDestination === null
     && pendingExpeditionVictoryResult === null
+    && !isExpeditionBattleDefeat
   ) {
     return null
   }
@@ -1048,6 +1055,43 @@ export default function RunPage() {
                 data-testid="expedition-victory-result-continue"
               >
                 {tr("battle.expeditionVictory.continue")}
+              </button>
+            </div>
+          </section>
+        </div>
+      ) : null}
+
+      {showExpeditionDefeatOverlay && !battleDebriefOpen ? (
+        <div
+          className="fixed inset-0 z-[70] grid place-items-center bg-slate-950/80 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="expedition-defeat-result-title"
+          data-testid="expedition-defeat-result-overlay"
+        >
+          <section className="max-h-full w-full max-w-md overflow-y-auto rounded-xl border-2 border-rose-400 bg-slate-900 p-6 text-center shadow-2xl shadow-black/60">
+            <p className="text-xs font-black tracking-[0.3em] text-rose-300">{tr("battle.expeditionDefeat.eyebrow")}</p>
+            <h2 id="expedition-defeat-result-title" className="mt-2 text-3xl font-black text-white">
+              {tr("battle.expeditionDefeat.title")}
+            </h2>
+            {battleDebrief ? <BattleVictorySummary debrief={battleDebrief} locale={locale} testIdPrefix="defeat" /> : null}
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <button
+                type="button"
+                className="min-w-36 rounded-lg border border-cyan-300 bg-cyan-400/10 px-6 py-3 text-base font-black text-cyan-100 transition hover:bg-cyan-400/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200 disabled:cursor-not-allowed disabled:opacity-40"
+                onClick={() => setBattleDebriefOpen(true)}
+                data-testid="expedition-defeat-result-debrief"
+                disabled={!battleDebrief}
+              >
+                {tr("battle.expeditionDefeat.debrief")}
+              </button>
+              <button
+                type="button"
+                className="min-w-36 rounded-lg border border-rose-300 bg-rose-400/15 px-6 py-3 text-base font-black text-rose-100 transition hover:bg-rose-400/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-200"
+                onClick={handleExit}
+                data-testid="expedition-defeat-result-start"
+              >
+                {tr("battle.expeditionDefeat.start")}
               </button>
             </div>
           </section>

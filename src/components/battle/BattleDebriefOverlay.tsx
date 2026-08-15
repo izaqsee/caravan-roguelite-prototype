@@ -86,6 +86,8 @@ function timelineText(event: BattleDebriefTimelineEvent, debrief: BattleDebriefV
       return t(locale, "battle.debrief.timeline.revive", { actor: name(event.actorId), target: name(event.targetId) })
     case "victory":
       return t(locale, "battle.debrief.timeline.victory")
+    case "defeat":
+      return t(locale, "battle.debrief.timeline.defeat")
   }
 }
 
@@ -98,6 +100,9 @@ export function BattleDebriefOverlay({ debrief, locale, onBack }: BattleDebriefO
   }
   const o = debrief.overview
   const s = debrief.status
+  const focusValue = (share: number, gmId: string | null) => (
+    gmId ? `${formatPercent(locale, share)} · ${gmName(gmId)}` : formatPercent(locale, share)
+  )
 
   return (
     <div className="fixed inset-0 z-[80] bg-slate-950/95 p-3 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="battle-debrief-title" data-testid="battle-debrief-overlay">
@@ -137,8 +142,8 @@ export function BattleDebriefOverlay({ debrief, locale, onBack }: BattleDebriefO
               [tr("battle.debrief.metric.firstKoGm"), gmName(o.firstKoGmId)],
               [tr("battle.debrief.metric.firstKoTick"), o.firstKoTick ?? tr("common.none")],
               [tr("battle.debrief.metric.overkill"), formatNumber(locale, o.overkillDamage)],
-              [tr("battle.debrief.metric.focusDamage"), formatPercent(locale, o.focusDamageShareMax)],
-              [tr("battle.debrief.metric.focusHits"), formatPercent(locale, o.focusHitsShareMax)],
+              [tr("battle.debrief.metric.focusDamage"), focusValue(o.focusDamageShareMax, o.focusDamageGmId)],
+              [tr("battle.debrief.metric.focusHits"), focusValue(o.focusHitsShareMax, o.focusHitsGmId)],
             ]} />
           </Section>
 

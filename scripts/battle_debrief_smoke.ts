@@ -25,6 +25,18 @@ function visual(hp: number, mp: number, alive = true): BattleUnitVisualSnapshot 
   }
 }
 
+function focusVisual(): BattleUnitVisualSnapshot {
+  const snapshot = visual(100, 10)
+  const first = snapshot.gms[0]!
+  return {
+    ...snapshot,
+    gms: [
+      { ...first, id: "gm-a", name: "GM A", slot: 1 },
+      { ...first, id: "gm-b", baseId: "gm-b", name: "GM B", slot: 2 },
+    ],
+  }
+}
+
 function metrics(
   encounterId: number,
   damage: number,
@@ -90,6 +102,7 @@ const afterEncounter: EngineEvent[] = [
 const report = buildBattleDebrief([...prior, ...current, ...afterEncounter], 2)
 assert.ok(report)
 assert.equal(report.encounterKind, "boss")
+assert.equal(report.outcome, "victory")
 assert.equal(report.overview.damageDealt, 70, "prior Encounter damage must not leak")
 assert.equal(report.overview.damageTaken, 120)
 assert.equal(report.overview.healing, 40, "healing outside the Encounter end boundary must not leak")
@@ -140,6 +153,40 @@ assert.equal(report.status.turnSkipped, 1)
 assert.ok(report.timeline.some((event) => event.kind === "mpDepleted"))
 assert.ok(report.timeline.some((event) => event.kind === "victory"))
 assert.equal(buildBattleDebrief([...prior, ...current], 99), null)
+
+const focusMetrics: Extract<EngineEvent, { type: "WAVE_METRICS" }> = {
+  ...metrics(3, 50),
+  encounterId: 3,
+  gmHpStartSum: 200,
+  gmHpMaxSum: 200,
+  gmHpEndSum: 100,
+  gmIds: ["gm-a", "gm-b"],
+  damageDealtByGm: [25, 25],
+  damageTaken: [20, 80],
+  hitsTaken: [2, 8],
+  focusDamageShareMax: 0.8,
+  focusHitsShareMax: 0.8,
+  visualEnd: focusVisual(),
+}
+const focusReport = buildBattleDebrief([
+  { type: "BATTLE_ENCOUNTER_STARTED", encounterId: 3, encounterKind: "normal", visualStart: focusVisual(), deckCardIdsByGm: {} },
+  focusMetrics,
+  { type: "BATTLE_ENCOUNTER_ENDED", encounterId: 3 },
+], 3)
+assert.ok(focusReport)
+assert.equal(focusReport.overview.focusDamageShareMax, 0.8)
+assert.equal(focusReport.overview.focusDamageGmId, "gm-b")
+assert.equal(focusReport.overview.focusHitsShareMax, 0.8)
+assert.equal(focusReport.overview.focusHitsGmId, "gm-b")
+
+const tiedFocusReport = buildBattleDebrief([
+  { type: "BATTLE_ENCOUNTER_STARTED", encounterId: 4, encounterKind: "normal", visualStart: focusVisual(), deckCardIdsByGm: {} },
+  { ...focusMetrics, encounterId: 4, damageTaken: [50, 50], hitsTaken: [0, 0], focusDamageShareMax: 0.5, focusHitsShareMax: 0 },
+  { type: "BATTLE_ENCOUNTER_ENDED", encounterId: 4 },
+], 4)
+assert.ok(tiedFocusReport)
+assert.equal(tiedFocusReport.overview.focusDamageGmId, "gm-a", "gmIds order breaks equal-maximum ties")
+assert.equal(tiedFocusReport.overview.focusHitsGmId, null, "zero totals do not display a target")
 
 // Integration: the Boss result fully recovers the live EngineState, while the
 // report remains pinned to the pre-recovery WAVE_METRICS visualEnd snapshot.
@@ -193,23 +240,81 @@ assert.ok(
   "Boss fixture must distinguish the Debrief snapshot from the recovered live state",
 )
 
+// Integration: an Expedition defeat keeps the terminal action inside one
+// explicit Encounter boundary and remains stable until the UI resets the Run.
+let defeatState = createExpeditionCombatFixture(1, "normal").state
+defeatState.expedition!.pendingTraversal = {
+  kind: "edgeEncounter",
+  edgeId: "defeat-smoke-edge",
+  fromNodeId: defeatState.expedition!.currentNodeId,
+  destinationNodeId: defeatState.expedition!.currentNodeId,
+  danger: 3,
+  distance: 1,
+  syntheticWave: defeatState.wave,
+}
+defeatState.gms = defeatState.gms.map((gm) => ({ ...gm, hp: 1, hpMax: Math.max(1, gm.hpMax), atk: 0, int: 0, spd: 1 }))
+defeatState.enemyUnits = defeatState.enemyUnits.map((enemy) => ({
+  ...enemy,
+  hp: 1_000_000,
+  maxHp: 1_000_000,
+  atk: 100_000,
+  int: 100_000,
+  spd: 10_000,
+}))
+const defeatEvents: EngineEvent[] = [{
+  type: "BATTLE_ENCOUNTER_STARTED",
+  encounterId: defeatState.encounterId,
+  encounterKind: "normal",
+  visualStart: captureBattleUnitVisualSnapshot(defeatState),
+  deckCardIdsByGm: {},
+}]
+let defeatStep = step(defeatState, { type: "BATTLE_START" })
+defeatState = defeatStep.state
+defeatEvents.push(...defeatStep.events)
+for (let tick = 0; tick < 2_000 && defeatState.phase !== "result"; tick += 1) {
+  defeatStep = step(defeatState, { type: "RUN_TICK", dt: 0.2 })
+  defeatState = defeatStep.state
+  defeatEvents.push(...defeatStep.events)
+}
+assert.equal(defeatState.phase, "result", "Expedition combat reaches its defeat terminal state")
+assert.equal(defeatState.resultSummary.outcome, "defeated")
+assert.equal(defeatEvents.filter((event) => event.type === "WAVE_METRICS").length, 1)
+assert.equal(defeatEvents.filter((event) => event.type === "BATTLE_ENCOUNTER_ENDED").length, 1, "Encounter end is emitted once")
+const defeatGameOverIndex = defeatEvents.findIndex((event) => event.type === "GAME_OVER")
+const defeatEndIndex = defeatEvents.findIndex((event) => event.type === "BATTLE_ENCOUNTER_ENDED")
+assert.ok(defeatGameOverIndex >= 0 && defeatEndIndex > defeatGameOverIndex, "terminal action events stay inside the boundary")
+const defeatReport = buildBattleDebrief(defeatEvents, defeatState.encounterId)
+assert.ok(defeatReport)
+assert.equal(defeatReport.outcome, "defeat")
+assert.equal(defeatReport.timeline.at(-1)?.kind, "defeat")
+const heldDefeat = step(defeatState, { type: "RUN_TICK", dt: 0.2 })
+assert.equal(heldDefeat.state, defeatState, "defeat state remains frozen until the UI reset action")
+assert.equal(heldDefeat.events.length, 0)
+
 const runPageSource = readFileSync(new URL("../src/app/run/page.tsx", import.meta.url), "utf8")
 assert.ok(runPageSource.includes('data-testid="expedition-victory-result-debrief"'))
 assert.ok(runPageSource.includes("setBattleDebriefOpen(true)"))
 assert.ok(runPageSource.includes('dispatch({ type: "EXPEDITION_CONTINUE_VICTORY_RESULT" })'))
 assert.ok(runPageSource.includes("<BattleVictorySummary debrief={battleDebrief} locale={locale}"))
+assert.ok(runPageSource.includes('data-testid="expedition-defeat-result-overlay"'))
+assert.ok(runPageSource.includes('data-testid="expedition-defeat-result-debrief"'))
+assert.ok(runPageSource.includes('data-testid="expedition-defeat-result-start"'))
+assert.ok(runPageSource.includes('testIdPrefix="defeat"'))
+assert.ok(runPageSource.includes("reset()") && runPageSource.includes('router.replace("/start")'))
 const overlaySource = readFileSync(new URL("../src/components/battle/BattleDebriefOverlay.tsx", import.meta.url), "utf8")
 assert.ok(overlaySource.includes('data-testid="battle-debrief-overlay"'))
 assert.ok(overlaySource.includes('data-testid="battle-debrief-back"'))
 assert.ok(!overlaySource.includes("cyclesPer100Ticks"))
+assert.ok(overlaySource.includes("focusDamageGmId") && overlaySource.includes("focusHitsGmId"))
 const victorySummarySource = readFileSync(new URL("../src/components/battle/BattleVictorySummary.tsx", import.meta.url), "utf8")
 for (const metric of ["damageDealt", "damageTaken", "healing", "damageTakenToStartHp", "endHpRatio", "koCount"]) {
   assert.ok(victorySummarySource.includes(`overview.${metric}`), `Victory Summary reuses Debrief overview.${metric}`)
 }
-assert.ok(victorySummarySource.includes('data-testid="victory-battle-summary"'))
+assert.ok(victorySummarySource.includes('testIdPrefix = "victory"'))
+assert.ok(victorySummarySource.includes('data-testid={`${testIdPrefix}-battle-summary`}'))
 for (const metric of ["damageDealt", "damageTaken", "healing", "takenToStartHp", "endHp", "ko"]) {
   assert.ok(victorySummarySource.includes(`["${metric}"`), `Victory Summary exposes ${metric} for UI flow checks`)
   assert.ok(overlaySource.includes(`debrief-overview-${metric}`), `Detailed Debrief exposes matching ${metric} for UI flow checks`)
 }
 
-console.log("battle debrief smoke: ok (encounter scope, HP load ratios, Source Card rows, turn-based cycles, Boss pre-recovery snapshot, Victory Summary wiring)")
+console.log("battle debrief smoke: ok (Victory/Defeat boundaries, focus targets, HP load ratios, Source Card rows, Boss snapshot, shared summary wiring)")

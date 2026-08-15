@@ -15,6 +15,7 @@ import { collectBattleHighlights } from "@/components/battle/eventHighlights"
 import { isExpeditionVictoryOverlayReady } from "@/components/battle/expeditionVictoryResult"
 import { buildBattleDebrief } from "@/components/battle/battleDebrief"
 import { BattleDebriefOverlay } from "@/components/battle/BattleDebriefOverlay"
+import { BattleVictorySummary } from "@/components/battle/BattleVictorySummary"
 import { resolveBattleHighlightedUnitIds } from "@/components/battle/battlePresentationTargets"
 import { resolveBattlePresentationDisplayState } from "@/components/battle/battlePresentationState"
 import { getCarriageRevolverResetDuration } from "@/components/battle/carriageRevolver"
@@ -989,7 +990,7 @@ export default function RunPage() {
           aria-labelledby="expedition-victory-result-title"
           data-testid="expedition-victory-result-overlay"
         >
-          <section className="w-full max-w-md rounded-xl border-2 border-amber-300 bg-slate-900 p-6 text-center shadow-2xl shadow-black/60">
+          <section className="max-h-full w-full max-w-md overflow-y-auto rounded-xl border-2 border-amber-300 bg-slate-900 p-6 text-center shadow-2xl shadow-black/60">
             <p className="text-xs font-black tracking-[0.3em] text-amber-300">
               {pendingExpeditionVictoryResult.kind === "boss"
                 ? tr("battle.expeditionVictory.bossEyebrow")
@@ -1026,6 +1027,7 @@ export default function RunPage() {
                 </>
               ) : null}
             </div>
+            {battleDebrief ? <BattleVictorySummary debrief={battleDebrief} locale={locale} /> : null}
             <div className="mt-6 flex flex-wrap justify-center gap-3">
               <button
                 type="button"

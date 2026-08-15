@@ -21,13 +21,17 @@ function formatPercent(locale: Locale, value: number): string {
   return new Intl.NumberFormat(locale === "ja" ? "ja-JP" : "en-US", { style: "percent", maximumFractionDigits: 1 }).format(value)
 }
 
-function MetricGrid({ rows }: { rows: Array<[string, string | number]> }) {
+function formatRatio(locale: Locale, value: number): string {
+  return `${formatNumber(locale, value, 2)}x`
+}
+
+function MetricGrid({ rows }: { rows: Array<[string, string | number, string?]> }) {
   return (
     <dl className="grid gap-px overflow-hidden rounded-lg border border-slate-700 bg-slate-700 sm:grid-cols-2 lg:grid-cols-3">
-      {rows.map(([label, value]) => (
+      {rows.map(([label, value, testId]) => (
         <div key={label} className="flex items-center justify-between gap-3 bg-slate-950/75 px-3 py-2">
           <dt className="text-xs font-semibold text-slate-400">{label}</dt>
-          <dd className="text-sm font-black tabular-nums text-slate-100">{value}</dd>
+          <dd className="text-sm font-black tabular-nums text-slate-100" data-testid={testId}>{value}</dd>
         </div>
       ))}
     </dl>
@@ -119,13 +123,17 @@ export function BattleDebriefOverlay({ debrief, locale, onBack }: BattleDebriefO
               [tr("battle.debrief.metric.enemyActions"), o.enemyActions],
               [tr("battle.debrief.metric.totalActions"), o.totalActions],
               [tr("battle.debrief.metric.enemyCountStart"), o.enemyCountStart],
-              [tr("battle.debrief.metric.damageDealt"), formatNumber(locale, o.damageDealt)],
-              [tr("battle.debrief.metric.damageTaken"), formatNumber(locale, o.damageTaken)],
-              [tr("battle.debrief.metric.totalHealing"), formatNumber(locale, o.healing)],
+              [tr("battle.debrief.metric.damageDealt"), formatNumber(locale, o.damageDealt), "debrief-overview-damageDealt"],
+              [tr("battle.debrief.metric.damageTaken"), formatNumber(locale, o.damageTaken), "debrief-overview-damageTaken"],
+              [tr("battle.debrief.metric.totalHealing"), formatNumber(locale, o.healing), "debrief-overview-healing"],
+              [tr("battle.debrief.metric.takenToStartHp"), formatRatio(locale, o.damageTakenToStartHp), "debrief-overview-takenToStartHp"],
+              [tr("battle.debrief.metric.healingToStartHp"), formatRatio(locale, o.healingToStartHp)],
+              [tr("battle.debrief.metric.netHpLoadToStartHp"), formatRatio(locale, o.netHpLoadToStartHp)],
               [tr("battle.debrief.metric.partyHpStart"), formatNumber(locale, o.partyHpStart)],
               [tr("battle.debrief.metric.partyHpEnd"), formatNumber(locale, o.partyHpEnd)],
               [tr("battle.debrief.metric.hpRetention"), formatPercent(locale, o.partyHpRetention)],
-              [tr("battle.debrief.metric.koEvents"), o.koCount],
+              [tr("battle.debrief.metric.endHpRatio"), formatPercent(locale, o.endHpRatio), "debrief-overview-endHp"],
+              [tr("battle.debrief.metric.koEvents"), o.koCount, "debrief-overview-ko"],
               [tr("battle.debrief.metric.firstKoGm"), gmName(o.firstKoGmId)],
               [tr("battle.debrief.metric.firstKoTick"), o.firstKoTick ?? tr("common.none")],
               [tr("battle.debrief.metric.overkill"), formatNumber(locale, o.overkillDamage)],
@@ -177,7 +185,6 @@ export function BattleDebriefOverlay({ debrief, locale, onBack }: BattleDebriefO
                     [tr("battle.debrief.metric.equivalentCycles"), formatNumber(locale, gm.deck.equivalentCycles, 2)],
                     [tr("battle.debrief.metric.cyclesPer10Turns"), formatNumber(locale, gm.deck.equivalentCyclesPer10Turns, 2)],
                     [tr("battle.debrief.metric.stepsPer10Turns"), formatNumber(locale, gm.deck.stepsPer10Turns, 2)],
-                    [tr("battle.debrief.metric.cyclesPer100Ticks"), formatNumber(locale, gm.deck.equivalentCyclesPer100Ticks, 2)],
                     [tr("battle.debrief.metric.cardsPlayed"), gm.deck.cardsPlayed],
                     [tr("battle.debrief.metric.activationRate"), formatPercent(locale, gm.deck.activationRate)],
                     [tr("battle.debrief.metric.chainTotal"), gm.deck.chainActivations],

@@ -30,7 +30,6 @@ export interface BattleDebriefDeckMetric {
   equivalentCycles: number
   equivalentCyclesPer10Turns: number
   stepsPer10Turns: number
-  equivalentCyclesPer100Ticks: number
   cardsPlayed: number
   activationRate: number
   chainActivations: number
@@ -136,8 +135,13 @@ export interface BattleDebriefViewModel {
     damageTaken: number
     healing: number
     partyHpStart: number
+    partyHpMaxStart: number
     partyHpEnd: number
     partyHpRetention: number
+    damageTakenToStartHp: number
+    healingToStartHp: number
+    netHpLoadToStartHp: number
+    endHpRatio: number
     koCount: number
     firstKoGmId: string | null
     firstKoTick: number | null
@@ -170,7 +174,6 @@ function emptyDeck(): BattleDebriefDeckMetric {
     equivalentCycles: 0,
     equivalentCyclesPer10Turns: 0,
     stepsPer10Turns: 0,
-    equivalentCyclesPer100Ticks: 0,
     cardsPlayed: 0,
     activationRate: 0,
     chainActivations: 0,
@@ -268,7 +271,7 @@ function gmMp(snapshot: { gms: BattleGmVisualSnapshot[] }, gmId: string): number
  * Builds a read-only report for exactly one explicitly bounded Encounter.
  * Activation rate is played deck steps / all deck steps. Equivalent cycles are
  * deck steps / 5 (four card slots plus the fixed WAIT slot). Rate denominators
- * use the Encounter-wide deterministic turn/tick counts from WAVE_METRICS.
+ * use the Encounter-wide deterministic Battle Turn count from WAVE_METRICS.
  */
 export function buildBattleDebrief(eventLog: readonly EngineEvent[], encounterId: number): BattleDebriefViewModel | null {
   const scoped = findEncounterBounds(eventLog, encounterId)
@@ -337,8 +340,11 @@ export function buildBattleDebrief(eventLog: readonly EngineEvent[], encounterId
           if (!card.slots.includes(slotIndex)) card.slots.push(slotIndex)
           return card
         }
-        if (event.cardId) {
-          const card = ensureCard(event.cardId, event.slotIndex)
+        // Build diagnosis follows the card placed in the slot at Encounter start.
+        // DECK_STEP.cardId may identify a higher-rank resolved chain definition.
+        const sourceCardId = start.deckCardIdsByGm[event.gmId]?.[event.slotIndex] ?? event.cardId
+        if (sourceCardId) {
+          const card = ensureCard(sourceCardId, event.slotIndex)
           card.played += 1
         }
         if (tier === 2 || tier === 3 || tier === 4) {
@@ -431,7 +437,6 @@ export function buildBattleDebrief(eventLog: readonly EngineEvent[], encounterId
     deck.activationRate = ratio(deck.cardsPlayed, deck.steps)
     deck.equivalentCyclesPer10Turns = ratio(deck.equivalentCycles * 10, metrics.turnCount)
     deck.stepsPer10Turns = ratio(deck.steps * 10, metrics.turnCount)
-    deck.equivalentCyclesPer100Ticks = ratio(deck.equivalentCycles * 100, metrics.tickCount)
     deck.cards.sort((a, b) => b.played - a.played || a.cardId.localeCompare(b.cardId))
     deck.cards.forEach((card) => card.slots.sort((a, b) => a - b))
   })
@@ -519,10 +524,12 @@ export function buildBattleDebrief(eventLog: readonly EngineEvent[], encounterId
   }
   status.wardBlocks = ailmentMetric.blockedByWard
 
+  const gms = [...gmById.values()].sort((a, b) => a.slot - b.slot)
   const firstKoGmId = metrics.firstDeathGmIndex === null ? null : metrics.gmIds[metrics.firstDeathGmIndex] ?? null
+  const damageTaken = metrics.damageTaken.reduce((sum, value) => sum + value, 0)
+  const healing = gms.reduce((sum, gm) => sum + gm.healingReceived, 0)
   timeline.push({ order: events.length, turn: metrics.turnCount, kind: "victory" })
   timeline.sort((a, b) => a.order - b.order)
-  const gms = [...gmById.values()].sort((a, b) => a.slot - b.slot)
   const spells = [...spellMap.values()].sort((a, b) => b.casts - a.casts || a.spellId.localeCompare(b.spellId))
 
   return {
@@ -540,11 +547,16 @@ export function buildBattleDebrief(eventLog: readonly EngineEvent[], encounterId
       totalActions: playerNativeActions.length + enemyActions.length,
       enemyCountStart: metrics.enemyCountStart,
       damageDealt: metrics.damageDealtTotal,
-      damageTaken: metrics.damageTaken.reduce((sum, value) => sum + value, 0),
-      healing: gms.reduce((sum, gm) => sum + gm.healingReceived, 0),
+      damageTaken,
+      healing,
       partyHpStart: metrics.gmHpStartSum,
+      partyHpMaxStart: metrics.gmHpMaxSum,
       partyHpEnd: metrics.gmHpEndSum,
       partyHpRetention: ratio(metrics.gmHpEndSum, metrics.gmHpStartSum),
+      damageTakenToStartHp: ratio(damageTaken, metrics.gmHpStartSum),
+      healingToStartHp: ratio(healing, metrics.gmHpStartSum),
+      netHpLoadToStartHp: ratio(damageTaken - healing, metrics.gmHpStartSum),
+      endHpRatio: ratio(metrics.gmHpEndSum, metrics.gmHpMaxSum),
       koCount: gms.reduce((sum, gm) => sum + gm.koCount, 0),
       firstKoGmId,
       firstKoTick: metrics.firstDeathTick,

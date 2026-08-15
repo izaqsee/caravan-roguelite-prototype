@@ -1,0 +1,10 @@
+Store UI evaluation case files here.
+
+v1 case ids:
+- `CAMP-NEXT-READY`
+- `CAMP-NEXT-BLOCKED`
+- `RUN-READ-MIDBATTLE`
+- `RESULT-READ-TYPICAL`
+- `HELP-FIND-START`
+- `HELP-FIND-CAMP`
+- `HELP-FIND-RESULT`

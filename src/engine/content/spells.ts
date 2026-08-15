@@ -1,0 +1,263 @@
+import type { CanonicalSpellId, LegacySpellId, SpellDef, SpellId } from "@/engine/types";
+
+const CANONICAL_SPELL_DEFS: Record<CanonicalSpellId, SpellDef> = {
+  Arc: {
+    id: "Arc",
+    name: "Arc",
+    tag: "offensive",
+    mpCost: 6,
+    target: "enemy_single",
+    effectKind: "damage",
+    mult: 0.9,
+  },
+  Lance: {
+    id: "Lance",
+    name: "Lance",
+    tag: "offensive",
+    mpCost: 10,
+    target: "enemy_single",
+    effectKind: "damage",
+    mult: 1.1,
+  },
+  Ray: {
+    id: "Ray",
+    name: "Ray",
+    tag: "offensive",
+    mpCost: 16,
+    target: "enemy_single",
+    effectKind: "damage",
+    mult: 1.4,
+  },
+  Starfire: {
+    id: "Starfire",
+    name: "Starfire",
+    tag: "offensive",
+    mpCost: 22,
+    target: "enemy_single",
+    effectKind: "damage",
+    mult: 2.0,
+  },
+  Ripple: {     //現状ジョブカード限定
+    id: "Ripple",
+    name: "Ripple",
+    tag: "offensive_aoe",
+    mpCost: 0,
+    target: "enemy_all",
+    effectKind: "damage",
+    mult: 0.7,
+  },
+  Wave: {
+    id: "Wave",
+    name: "Wave",
+    tag: "offensive_aoe",
+    mpCost: 15,
+    target: "enemy_all",
+    effectKind: "damage",
+    mult: 1.0,
+  },
+  Gale: {  //現状ジョブカード限定
+    id: "Gale",
+    name: "Gale",
+    tag: "offensive_aoe",
+    mpCost: 0,
+    target: "enemy_all",
+    effectKind: "damage",
+    mult: 1.35,
+  },
+  Tempest: {
+    id: "Tempest",
+    name: "Tempest",
+    tag: "offensive_aoe",
+    mpCost: 18,
+    target: "enemy_all",
+    effectKind: "damage",
+    mult: 1.8,
+  },
+  Cure: {
+    id: "Cure",
+    name: "Cure",
+    tag: "heal",
+    mpCost: 10,
+    target: "ally_single",
+    effectKind: "heal",
+    mult: 1.6,
+  },
+  Restore: {
+    id: "Restore",
+    name: "Restore",
+    tag: "heal",
+    mpCost: 16,
+    target: "ally_single",
+    effectKind: "heal",
+    mult: 2.1,
+  },
+  MendingLight: {  //現状ジョブカード限定
+    id: "MendingLight",
+    name: "Mending Light",
+    tag: "heal",
+    mpCost: 0,
+    target: "ally_all",
+    effectKind: "heal",
+    mult: 0.7,
+  },
+  Renewal: {
+    id: "Renewal",
+    name: "Renewal",
+    tag: "heal",
+    mpCost: 18,
+    target: "ally_all",
+    effectKind: "heal",
+    mult: 1.0,
+  },
+  Aegis: {
+    id: "Aegis",
+    name: "Aegis",
+    tag: "buff",
+    mpCost: 10,
+    target: "ally_single",
+    effectKind: "modify_stage",
+    stageStat: "def",
+    stageDelta: 1,
+    durationTurns: 3,
+  },
+  Venom: {
+    id: "Venom",
+    name: "Venom",
+    tag: "offensive",
+    mpCost: 3,
+    target: "enemy_single",
+    effectKind: "inflict_ailment",
+    ailment: "poison",
+  },
+  Slumber: {
+    id: "Slumber",
+    name: "Slumber",
+    tag: "offensive",
+    mpCost: 3,
+    target: "enemy_single",
+    effectKind: "inflict_ailment",
+    ailment: "sleep",
+  },
+  Mute: {
+    id: "Mute",
+    name: "Mute",
+    tag: "offensive",
+    mpCost: 3,
+    target: "enemy_single",
+    effectKind: "inflict_ailment",
+    ailment: "silence",
+  },
+  Cleanse: {
+    id: "Cleanse",
+    name: "Cleanse",
+    tag: "buff",
+    mpCost: 3,
+    target: "ally_single",
+    effectKind: "cleanse_ailment",
+    remove: ["poison", "sleep", "silence"],
+  },
+  Haste: {
+    id: "Haste",
+    name: "Haste",
+    tag: "buff",
+    mpCost: 10,
+    target: "ally_single",
+    effectKind: "modify_stage",
+    stageStat: "spd",
+    stageDelta: 1,
+    durationTurns: 3,
+  },
+  Slow: {
+    id: "Slow",
+    name: "Slow",
+    tag: "buff",
+    mpCost: 10,
+    target: "enemy_single",
+    effectKind: "modify_stage",
+    stageStat: "spd",
+    stageDelta: -1,
+    durationTurns: 3,
+  },
+  Might: {
+    id: "Might",
+    name: "Might",
+    tag: "buff",
+    mpCost: 10,
+    target: "ally_single",
+    effectKind: "modify_stage",
+    stageStat: "atk",
+    stageDelta: 1,
+    durationTurns: 3,
+  },
+  Enfeeble: {
+    id: "Enfeeble",
+    name: "Enfeeble",
+    tag: "buff",
+    mpCost: 10,
+    target: "enemy_single",
+    effectKind: "modify_stage",
+    stageStat: "atk",
+    stageDelta: -1,
+    durationTurns: 3,
+  },
+  Ward: {
+    id: "Ward",
+    name: "Ward",
+    tag: "buff",
+    mpCost: 10,
+    target: "ally_single",
+    effectKind: "ward",
+    durationTurns: 3,
+    wardAilments: "all",
+  },
+  Sanctuary: {
+    id: "Sanctuary",
+    name: "Sanctuary",
+    tag: "buff",
+    mpCost: 18,
+    target: "ally_all",
+    effectKind: "ward",
+    durationTurns: 2,
+    wardAilments: "all",
+  },
+};
+
+const LEGACY_SPELL_ID_ALIASES: Record<LegacySpellId, CanonicalSpellId> = {
+  Bolt: "Arc",
+  Blast: "Lance",
+  Burst: "Ray",
+  Nova: "Starfire",
+  WaveLite: "Ripple",
+  Storm: "Tempest",
+  StormLite: "Gale",
+  Mend: "Cure",
+  Heal: "Restore",
+  AllHealLite: "MendingLight",
+  AllHeal: "Renewal",
+  SilenceHex: "Mute",
+  Weaken: "Enfeeble",
+};
+
+const legacySpellDefs = Object.fromEntries(
+  Object.entries(LEGACY_SPELL_ID_ALIASES).map(([legacyId, canonicalId]) => [legacyId, CANONICAL_SPELL_DEFS[canonicalId]]),
+) as Record<LegacySpellId, SpellDef>;
+
+export const SPELL_DEFS: Record<SpellId, SpellDef> = {
+  ...CANONICAL_SPELL_DEFS,
+  ...legacySpellDefs,
+};
+
+export function resolveSpellId(spellId: string | null | undefined): CanonicalSpellId | null {
+  if (!spellId) {
+    return null;
+  }
+  if (spellId in SPELL_DEFS) {
+    return SPELL_DEFS[spellId as SpellId].id;
+  }
+  return LEGACY_SPELL_ID_ALIASES[spellId as keyof typeof LEGACY_SPELL_ID_ALIASES] ?? null;
+}
+
+export function getSpellDef(spellId: string | null | undefined): SpellDef | null {
+  const resolved = resolveSpellId(spellId);
+  return resolved ? CANONICAL_SPELL_DEFS[resolved] : null;
+}

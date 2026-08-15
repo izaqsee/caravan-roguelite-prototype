@@ -938,6 +938,20 @@ export type EngineAction =
 export type EngineEvent =
   | { type: "LOG"; message: string }
   | {
+      /** Observation-only boundary used to scope one Expedition Battle Debrief. */
+      type: "BATTLE_ENCOUNTER_STARTED";
+      encounterId: number;
+      encounterKind: "normal" | "boss";
+      visualStart: BattleUnitVisualSnapshot;
+      /** Card ids by GM and fixed five-step slot index at Encounter start. */
+      deckCardIdsByGm: Record<string, Array<string | null>>;
+    }
+  | {
+      /** Emitted after the terminal action boundary and before Expedition rewards. */
+      type: "BATTLE_ENCOUNTER_ENDED";
+      encounterId: number;
+    }
+  | {
       type: "EXPEDITION_TRAVERSED";
       edgeId: string;
       fromNodeId: string;
@@ -1163,9 +1177,12 @@ export type EngineEvent =
   | { type: "WAVE_CLEARED"; wave: number; subBattleIndex: number; battlesThisWave: number; waveCompleted: boolean }
   | {
       type: "WAVE_METRICS";
+      encounterId: number;
       wave: number;
       subBattleIndex: number;
       battlesThisWave: number;
+      tickCount: number;
+      turnCount: number;
       waveBudget: number;
       subBattleBudget: number;
       enemyCountStart: number;
@@ -1183,6 +1200,8 @@ export type EngineEvent =
       firstDeathTick: number | null;
       firstDeathGmIndex: number | null;
       overkillDamage: number;
+      /** Frozen before Expedition post-victory healing or Boss full recovery. */
+      visualEnd: BattleUnitVisualSnapshot;
     }
   | { type: "GAME_OVER"; wave: number; subBattleIndex?: number };
 

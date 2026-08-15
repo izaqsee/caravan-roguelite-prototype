@@ -13,6 +13,8 @@ import {
 } from "@/components/battle/battlePresentationBatch"
 import { collectBattleHighlights } from "@/components/battle/eventHighlights"
 import { isExpeditionVictoryOverlayReady } from "@/components/battle/expeditionVictoryResult"
+import { buildBattleDebrief } from "@/components/battle/battleDebrief"
+import { BattleDebriefOverlay } from "@/components/battle/BattleDebriefOverlay"
 import { resolveBattleHighlightedUnitIds } from "@/components/battle/battlePresentationTargets"
 import { resolveBattlePresentationDisplayState } from "@/components/battle/battlePresentationState"
 import { getCarriageRevolverResetDuration } from "@/components/battle/carriageRevolver"
@@ -438,6 +440,7 @@ export default function RunPage() {
   const [presentationPhaseStartedAt, setPresentationPhaseStartedAt] = useState(0)
   const [activePresentation, setActivePresentation] = useState<BattleActionPresentation | null>(null)
   const [expeditionVictoryOverlayReady, setExpeditionVictoryOverlayReady] = useState(false)
+  const [battleDebriefOpen, setBattleDebriefOpen] = useState(false)
   const [visualLatches, setVisualLatches] = useState<ActorVisualLatch[]>([])
   const [hoveredBattleUnitId, setHoveredBattleUnitId] = useState<string | null>(null)
   const [hoveredBattleCardId, setHoveredBattleCardId] = useState<string | null>(null)
@@ -713,6 +716,10 @@ export default function RunPage() {
   const pendingExpeditionVictoryResult = engineState.runMode === "expedition"
     ? engineState.expedition?.pendingVictoryResult ?? null
     : null
+  const battleDebrief = useMemo(
+    () => pendingExpeditionVictoryResult ? buildBattleDebrief(eventLog, engineState.encounterId) : null,
+    [engineState.encounterId, eventLog, pendingExpeditionVictoryResult],
+  )
   const showExpeditionVictoryOverlay = pendingExpeditionVictoryResult !== null && expeditionVictoryOverlayReady
   useEffect(() => {
     setExpeditionVictoryOverlayReady(isExpeditionVictoryOverlayReady({
@@ -974,7 +981,7 @@ export default function RunPage() {
 
       <BattleActionPresentationOverlay phase={presentationPhase} presentation={activePresentation} locale={locale} />
 
-      {showExpeditionVictoryOverlay && pendingExpeditionVictoryResult ? (
+      {showExpeditionVictoryOverlay && pendingExpeditionVictoryResult && !battleDebriefOpen ? (
         <div
           className="fixed inset-0 z-[70] grid place-items-center bg-slate-950/75 p-4"
           role="dialog"
@@ -1019,16 +1026,34 @@ export default function RunPage() {
                 </>
               ) : null}
             </div>
-            <button
-              type="button"
-              className="mt-6 min-w-36 rounded-lg border border-amber-300 bg-amber-400/15 px-6 py-3 text-base font-black text-amber-100 transition hover:bg-amber-400/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-200"
-              onClick={() => dispatch({ type: "EXPEDITION_CONTINUE_VICTORY_RESULT" })}
-              data-testid="expedition-victory-result-continue"
-            >
-              {tr("battle.expeditionVictory.continue")}
-            </button>
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <button
+                type="button"
+                className="min-w-36 rounded-lg border border-cyan-300 bg-cyan-400/10 px-6 py-3 text-base font-black text-cyan-100 transition hover:bg-cyan-400/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200 disabled:cursor-not-allowed disabled:opacity-40"
+                onClick={() => setBattleDebriefOpen(true)}
+                data-testid="expedition-victory-result-debrief"
+                disabled={!battleDebrief}
+              >
+                {tr("battle.expeditionVictory.debrief")}
+              </button>
+              <button
+                type="button"
+                className="min-w-36 rounded-lg border border-amber-300 bg-amber-400/15 px-6 py-3 text-base font-black text-amber-100 transition hover:bg-amber-400/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-200"
+                onClick={() => {
+                  setBattleDebriefOpen(false)
+                  dispatch({ type: "EXPEDITION_CONTINUE_VICTORY_RESULT" })
+                }}
+                data-testid="expedition-victory-result-continue"
+              >
+                {tr("battle.expeditionVictory.continue")}
+              </button>
+            </div>
           </section>
         </div>
+      ) : null}
+
+      {battleDebriefOpen && battleDebrief ? (
+        <BattleDebriefOverlay debrief={battleDebrief} locale={locale} onBack={() => setBattleDebriefOpen(false)} />
       ) : null}
     </main>
   )

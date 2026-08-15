@@ -5011,9 +5011,12 @@ function finalizeBattleWaveMetrics(next: EngineState, events: EngineEvent[]): vo
   });
   events.push({
     type: "WAVE_METRICS",
+    encounterId: next.encounterId,
     wave: metrics.wave,
     subBattleIndex: metrics.subBattleIndex,
     battlesThisWave: metrics.battlesThisWave,
+    tickCount: metrics.tickCount,
+    turnCount: metrics.turnCount,
     waveBudget: metrics.waveBudget,
     subBattleBudget: metrics.subBattleBudget,
     enemyCountStart: metrics.enemyCountStart,
@@ -5031,6 +5034,7 @@ function finalizeBattleWaveMetrics(next: EngineState, events: EngineEvent[]): vo
     firstDeathTick: metrics.firstDeathTick,
     firstDeathGmIndex: metrics.firstDeathGmIndex,
     overkillDamage: metrics.overkillDamage,
+    visualEnd: captureBattleUnitVisualSnapshot(next),
   });
   next.battleWaveMetrics = null;
 }

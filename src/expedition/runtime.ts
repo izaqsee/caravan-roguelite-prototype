@@ -4,6 +4,7 @@ import {
   createDeckSlotsFromSlots,
   normalizeGmCarriageBindings,
 } from "@/engine/init";
+import { captureBattleUnitVisualSnapshot } from "@/engine/battlePresentationSnapshot";
 import {
   getLeaderCarriageCap,
   getLeaderExpeditionMapClearFoodAdd,
@@ -48,6 +49,19 @@ import {
 
 function log(message: string): EngineEvent {
   return { type: "LOG", message };
+}
+
+function captureEncounterDeckCardIds(state: EngineState): Record<string, Array<string | null>> {
+  const cardIdByInstanceId = new Map(state.inventory.map((card) => [card.id, card.cardId]));
+  return Object.fromEntries(state.gms.map((gm) => {
+    const carriage = state.carriages[gm.carriageIndex];
+    const cardIds = Array.from({ length: 5 }, (_, slotIndex) => {
+      if (slotIndex === 4) return null;
+      const slot = carriage?.deckSlots[slotIndex];
+      return slot?.kind === "card" && slot.cardInstanceId ? cardIdByInstanceId.get(slot.cardInstanceId) ?? null : null;
+    });
+    return [gm.id, cardIds];
+  }));
 }
 
 function appendDebug(expedition: ExpeditionRunState, message: string): void {
@@ -422,6 +436,13 @@ export function travelExpedition(state: EngineState, edgeId: string): StepResult
     syntheticWave: syntheticNormalWave(expedition.mapIndex, destinationNode.depth, edge.danger),
   };
   prepareBattleInPlace(next, expedition.pendingTraversal);
+  events.push({
+    type: "BATTLE_ENCOUNTER_STARTED",
+    encounterId: next.encounterId,
+    encounterKind: "normal",
+    visualStart: captureBattleUnitVisualSnapshot(next),
+    deckCardIdsByGm: captureEncounterDeckCardIds(next),
+  });
   events.push(log(`Expedition encounter ${expedition.encounterCount} started`));
   return { state: next, events };
 }
@@ -497,7 +518,19 @@ export function challengeExpeditionBoss(state: EngineState): StepResult {
     syntheticWave: EXPEDITION_BOSS_BASE_WAVE + (expedition.mapIndex - 1) * EXPEDITION_BOSS_MAP_WAVE_STEP,
   };
   prepareBattleInPlace(next, expedition.pendingTraversal);
-  return { state: next, events: [log(`Boss challenge started for Map ${expedition.mapIndex}`)] };
+  return {
+    state: next,
+    events: [
+      {
+        type: "BATTLE_ENCOUNTER_STARTED",
+        encounterId: next.encounterId,
+        encounterKind: "boss",
+        visualStart: captureBattleUnitVisualSnapshot(next),
+        deckCardIdsByGm: captureEncounterDeckCardIds(next),
+      },
+      log(`Boss challenge started for Map ${expedition.mapIndex}`),
+    ],
+  };
 }
 
 export function getExpeditionEncounterHealRatio(state: Pick<EngineState, "interBattleHealUpgradeLevel">): number {

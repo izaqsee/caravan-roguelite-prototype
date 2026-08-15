@@ -100,3 +100,15 @@ Expeditionやbattle周辺には追加のsmoke testがあります。`package.jso
 ---
 
 本作は個人制作の非公式作品であり、株式会社スクウェア・エニックス、ドラゴンクエストシリーズその他の既存ゲーム/IPとは一切関係ありません。
+
+## License
+
+This project is licensed under the [MIT License](./LICENSE).
+
+Unless otherwise noted, the license applies to the code, documentation,
+and included assets in this repository.
+
+The included character images were generated using generative AI.
+To the extent that copyright or other applicable rights exist in those images
+and are held by the author of this repository, they are provided under the
+same MIT License.

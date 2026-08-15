@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 
 import { StartSceneCanvas, getStartTestHotspots } from "@/components/start/StartSceneCanvas";
 import { PLAYER_START_DESTINATION, createPlayerStartRunAction } from "@/components/start/startFlow";
+import { QuickGuideOverlay } from "@/components/help/QuickGuideOverlay";
 import { CARD_DEFS } from "@/engine/content/cards";
 import { GM_DEFS } from "@/engine/content/gms";
 import { LEADER_DEFS } from "@/engine/content/leaders";
@@ -175,6 +176,7 @@ export default function StartPage() {
   const tr = useCallback((key: string, params?: Record<string, string | number>) => t(locale, key, params), [locale]);
 
   const [viewport, setViewport] = useState({ width: 1920, height: 1080 });
+  const [guideOpen, setGuideOpen] = useState(false);
   const mainRef = useRef<HTMLElement | null>(null);
 
   const leaderSceneCards = useMemo(
@@ -253,9 +255,7 @@ export default function StartPage() {
   };
 
   const routeHelp = () => {
-    startTransition(() => {
-      router.push("/help?from=start");
-    });
+    setGuideOpen(true);
   };
 
   const testHotspots = useMemo(
@@ -284,6 +284,7 @@ export default function StartPage() {
       <div className="absolute inset-0 z-0">
         <StartSceneCanvas
           brand={tr("start.brand")}
+          helpLabel={tr("guide.entry")}
           leaderBuildLabel={tr("start.leader.recommendedBuild")}
           leaderCards={leaderSceneCards}
           leaderPerksLabel={tr("start.leader.perks")}
@@ -315,6 +316,8 @@ export default function StartPage() {
           />
         ))}
       </div>
+
+      {guideOpen ? <QuickGuideOverlay locale={locale} onClose={() => setGuideOpen(false)} /> : null}
     </main>
   );
 }

@@ -44,6 +44,7 @@ interface StartSceneLayout {
 
 interface StartSceneCanvasProps {
   brand: string;
+  helpLabel: string;
   leaderBuildLabel: string;
   leaderCards: StartLeaderCardVm[];
   leaderPerksLabel: string;
@@ -418,10 +419,10 @@ function drawLeaderStep(app: Application, props: StartSceneCanvasProps, layout: 
       fill: SCENE_COLORS.dim,
     }),
   );
-  // 右上の「Help」。
+  // 右上のGuide entry。
   drawButton(root, layout.help, {
     fontSize: 20,
-    label: "Help",
+    label: props.helpLabel,
     onTap: props.onRouteHelp,
     tone: "violet",
   });

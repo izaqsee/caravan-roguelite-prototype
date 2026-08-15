@@ -19,7 +19,7 @@ assert.equal(startPageSource.includes("process.env.NODE_ENV"), false);
 assert.equal(startPageSource.includes("normalEnemyCourse"), false);
 assert.equal(startPageSource.includes("useState<\"mode\" | \"course\" | \"leader\">"), false);
 assert.equal(startPageSource.includes("start-leader-start-"), true);
-assert.equal(startPageSource.includes("/help?from=start"), true);
+assert.equal(startPageSource.includes("<QuickGuideOverlay"), true);
 assert.equal(startCanvasSource.includes("StartSceneStep"), false);
 assert.equal(startCanvasSource.includes("start-mode-"), false);
 assert.equal(startCanvasSource.includes("start-course-"), false);

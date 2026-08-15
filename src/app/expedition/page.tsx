@@ -46,6 +46,7 @@ import { getCarriageLoadBreakdown } from "@/engine/weight";
 import { t } from "@/i18n";
 import { useRunStore } from "@/store/runStore";
 import { useUiStore } from "@/store/uiStore";
+import { QuickGuideOverlay } from "@/components/help/QuickGuideOverlay";
 
 const VIEWBOX_WIDTH = 920;
 const VIEWBOX_HEIGHT = 560;
@@ -82,6 +83,7 @@ export default function ExpeditionPage() {
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [hoveredDestinationId, setHoveredDestinationId] = useState<string | null>(null);
   const [detailTarget, setDetailTarget] = useState<ExpeditionDetailTarget | null>(null);
+  const [guideOpen, setGuideOpen] = useState(false);
   const locale = useUiStore((state) => state.locale);
   const tr = (key: string, params?: Record<string, string | number>) => t(locale, key, params);
 
@@ -257,7 +259,10 @@ export default function ExpeditionPage() {
           <span>{tr("expedition.visited")} {Object.values(expedition.nodeRuntimeById).filter((row) => row.visited).length}</span>
           <span>Screen elapsed {Math.floor(elapsedSeconds / 60)}:{String(elapsedSeconds % 60).padStart(2, "0")}</span>
         </div>
-        <button className="rounded border border-red-700 px-3 py-1 text-sm" onClick={handleExit}>Exit Run</button>
+        <div className="flex gap-2">
+          <button className="rounded border border-cyan-700 px-3 py-1 text-sm font-bold text-cyan-100" onClick={() => setGuideOpen(true)} data-testid="expedition-guide-button">{tr("guide.entry")}</button>
+          <button className="rounded border border-red-700 px-3 py-1 text-sm" onClick={handleExit}>Exit Run</button>
+        </div>
       </header>
 
       <div className="grid gap-3 xl:grid-cols-[minmax(0,1.55fr)_minmax(380px,0.75fr)]">
@@ -599,6 +604,7 @@ export default function ExpeditionPage() {
           </section>
         </div>
       )}
+      {guideOpen ? <QuickGuideOverlay locale={locale} onClose={() => setGuideOpen(false)} /> : null}
     </main>
   );
 }

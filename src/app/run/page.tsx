@@ -17,6 +17,10 @@ import { buildBattleDebrief } from "@/components/battle/battleDebrief"
 import { BattleDebriefOverlay } from "@/components/battle/BattleDebriefOverlay"
 import { EncounterAnnouncementOverlay } from "@/components/battle/EncounterAnnouncementOverlay"
 import { BattleVictorySummary } from "@/components/battle/BattleVictorySummary"
+import { ContextHintOverlay } from "@/components/help/ContextHintOverlay"
+import { QuickGuideOverlay } from "@/components/help/QuickGuideOverlay"
+import { useGuidePreferences } from "@/components/help/guidePreferences"
+import type { HelpTopicId } from "@/components/help/quickGuideModel"
 import {
   buildEncounterAnnouncement,
   claimEncounterAnnouncement,
@@ -439,6 +443,7 @@ export default function RunPage() {
   const reset = useRunStore((s) => s.reset)
   const locale = useUiStore((s) => s.locale)
   const setLocale = useUiStore((s) => s.setLocale)
+  const { preferences: guidePreferences, markSeen: markGuideHintSeen } = useGuidePreferences()
   const tr = (key: string, params?: Record<string, string | number>) => t(locale, key, params)
 
   const [speedMultiplier, setSpeedMultiplier] = useState<0.5 | 1 | 2>(1)
@@ -449,6 +454,8 @@ export default function RunPage() {
   const [expeditionResultOverlayReady, setExpeditionResultOverlayReady] = useState(false)
   const [battleDebriefOpen, setBattleDebriefOpen] = useState(false)
   const [announcedEncounterIds, setAnnouncedEncounterIds] = useState<Set<number>>(() => new Set())
+  const [guideOpen, setGuideOpen] = useState(false)
+  const [guideInitialTopic, setGuideInitialTopic] = useState<HelpTopicId>("battle")
   const [visualLatches, setVisualLatches] = useState<ActorVisualLatch[]>([])
   const [hoveredBattleUnitId, setHoveredBattleUnitId] = useState<string | null>(null)
   const [hoveredBattleCardId, setHoveredBattleCardId] = useState<string | null>(null)
@@ -779,6 +786,23 @@ export default function RunPage() {
       ),
     [engineState.battleStatus, engineState.isBossWave, showWaveClearOverlay, viewport.height, viewport.width],
   )
+  const showFirstBattleHint = guidePreferences !== null
+    && !guidePreferences.firstBattleSeen
+    && engineState.phase === "run"
+    && engineState.battleStatus === "idle"
+    && encounterAnnouncement === null
+    && !guideOpen
+    && !battleDebriefOpen
+  const showFirstDebriefHint = guidePreferences !== null
+    && !guidePreferences.firstDebriefSeen
+    && battleDebriefOpen
+    && battleDebrief !== null
+    && !guideOpen
+
+  const openGuide = (topicId: HelpTopicId) => {
+    setGuideInitialTopic(topicId)
+    setGuideOpen(true)
+  }
 
   if (
     engineState.phase !== "run"
@@ -1021,6 +1045,15 @@ export default function RunPage() {
 
       {encounterAnnouncement ? <EncounterAnnouncementOverlay announcement={encounterAnnouncement} locale={locale} /> : null}
 
+      <button
+        type="button"
+        className="fixed bottom-4 right-4 z-40 rounded-full border border-cyan-500 bg-slate-900/90 px-4 py-2 text-xs font-black tracking-wider text-cyan-100 shadow-lg shadow-black/50 hover:bg-slate-800"
+        onClick={() => openGuide("battle")}
+        data-testid="battle-guide-button"
+      >
+        {tr("guide.entry")}
+      </button>
+
       {showExpeditionVictoryOverlay && pendingExpeditionVictoryResult && !battleDebriefOpen ? (
         <div
           className="fixed inset-0 z-[70] grid place-items-center bg-slate-950/75 p-4"
@@ -1133,6 +1166,32 @@ export default function RunPage() {
       {battleDebriefOpen && battleDebrief ? (
         <BattleDebriefOverlay debrief={battleDebrief} locale={locale} onBack={() => setBattleDebriefOpen(false)} />
       ) : null}
+
+      {showFirstBattleHint ? (
+        <ContextHintOverlay
+          hint="battle"
+          locale={locale}
+          onDismiss={() => markGuideHintSeen("firstBattleSeen")}
+          onOpenGuide={(topicId) => {
+            markGuideHintSeen("firstBattleSeen")
+            openGuide(topicId)
+          }}
+        />
+      ) : null}
+
+      {showFirstDebriefHint ? (
+        <ContextHintOverlay
+          hint="debrief"
+          locale={locale}
+          onDismiss={() => markGuideHintSeen("firstDebriefSeen")}
+          onOpenGuide={(topicId) => {
+            markGuideHintSeen("firstDebriefSeen")
+            openGuide(topicId)
+          }}
+        />
+      ) : null}
+
+      {guideOpen ? <QuickGuideOverlay initialTopicId={guideInitialTopic} locale={locale} onClose={() => setGuideOpen(false)} /> : null}
     </main>
   )
 }

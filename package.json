@@ -24,6 +24,7 @@
     "battle:memory:smoke": "npx tsx scripts/battle_memory_stability_smoke.ts",
     "battle:stage:smoke": "npx tsx scripts/battle_stage_contributions_smoke.ts",
     "battle:debrief:smoke": "npx tsx scripts/battle_debrief_smoke.ts",
+    "guide:smoke": "npx tsx scripts/quick_guide_smoke.ts",
     "start:expedition:smoke": "npx tsx scripts/start_expedition_flow_smoke.ts",
     "sync:cards": "npx tsx scripts/sync_content_cards.ts",
     "sync:cards:check": "npx tsx scripts/sync_content_cards.ts --check",
